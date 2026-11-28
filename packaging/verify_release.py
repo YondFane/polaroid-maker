@@ -48,15 +48,41 @@ def probe(app, directory):
     )
 
 
+def install_mac_package(package, destination):
+    if package.suffix == ".dmg":
+        mount = destination / "volume"
+        mount.mkdir()
+        subprocess.run(["/usr/bin/hdiutil", "verify", package], check=True)
+        subprocess.run(
+            [
+                "/usr/bin/hdiutil",
+                "attach",
+                "-readonly",
+                "-nobrowse",
+                "-mountpoint",
+                mount,
+                package,
+            ],
+            check=True,
+        )
+        try:
+            assert (mount / "Applications").readlink() == Path("/Applications")
+            (app,) = mount.glob("*.app")
+            subprocess.run(["/usr/bin/ditto", app, destination / app.name], check=True)
+        finally:
+            subprocess.run(["/usr/bin/hdiutil", "detach", mount], check=True)
+    else:
+        subprocess.run(["/usr/bin/ditto", "-x", "-k", package, destination], check=True)
+    (installed,) = destination.glob("*.app")
+    return installed
+
+
 def verify(package):
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         env = dict(os.environ, PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1")
         if sys.platform == "darwin":
-            subprocess.run(
-                ["/usr/bin/ditto", "-x", "-k", str(package), str(tmp)], check=True
-            )
-            contents = next(tmp.glob("*.app")) / "Contents"
+            contents = install_mac_package(package, tmp) / "Contents"
             app = contents / "Resources" / "app"
             runtime = contents / "Resources" / "runtime"
             python = runtime / "bin" / "python3.12"

@@ -9,10 +9,10 @@
 | 电脑 | 下载文件与使用方式 |
 | --- | --- |
 | Windows x64 | 双击 `PolaroidMaker-Windows-x64.exe`。 |
-| Apple 芯片 Mac | 解压 `PolaroidMaker-macOS-arm64.zip`，打开其中的 `拍立得生成器.app`。 |
-| Intel Mac | 解压 `PolaroidMaker-macOS-x86_64.zip`，打开其中的 `拍立得生成器.app`。 |
+| Apple 芯片 Mac（M 系列） | 下载 [Apple 芯片版 DMG](https://github.com/YondFane/polaroid-maker/releases/latest/download/PolaroidMaker-macOS-arm64.dmg)。 |
+| Intel Mac | 下载 [Intel 版 DMG](https://github.com/YondFane/polaroid-maker/releases/latest/download/PolaroidMaker-macOS-x86_64.dmg)。 |
 
-Mac 版本面向 macOS 13.3 或更新版本。“关于本机”会列出 Apple 芯片或 Intel 处理器。应用包自带 Python、FFmpeg、模型和预设音乐。Mac 发行包尚未经过 Apple 公证。
+Mac 版本面向 macOS 13.3 或更新版本。“关于本机”会列出 Apple 芯片或 Intel 处理器。双击 DMG，将「拍立得生成器」拖入同一窗口里的 Applications（应用程序）文件夹，拷贝完成后推出磁盘映像，即可从「应用程序」打开。发布页也提供两个架构的 ZIP。应用包自带 Python、FFmpeg、模型和预设音乐。Mac 发行包尚未经过 Apple 公证。
 
 ## 生成短片
 
@@ -78,6 +78,8 @@ Mac 的两个 ZIP 由 `packaging/package_macos.py` 组装。构建机需安装 P
 python packaging/package_macos.py arm64
 python packaging/package_macos.py x86_64
 ```
+
+在 macOS 上给上述命令加 `--dmg`，会同时生成 ZIP 和可拖拽安装的 DMG。GitHub Actions 在两个架构上分别验证磁盘映像、挂载并复制应用，推出映像后再运行导出测试。
 
 项目源码使用 MIT 许可证。深度估计使用 Apache 2.0 许可的 Depth Anything V2 Small，许可文本随模型提供。ONNX 权重来自 onnx-community，版本 4472b7362082ad9968fee890ca0f1e5aca36b93d，SHA-256 为 fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d。[模型说明](https://huggingface.co/onnx-community/depth-anything-v2-small)
 

@@ -7,5 +7,6 @@ dist/
 发行版/
 *.exe
 *.zip
+*.dmg
 *.mp4
 .DS_Store

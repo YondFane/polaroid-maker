@@ -20,6 +20,7 @@ from pathlib import Path, PurePosixPath
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_VERSION = "1.0.1"
 APP = "拍立得生成器.app/Contents/"
 RUNTIME = "Resources/runtime/"
 SITE = RUNTIME + "lib/python3.12/site-packages/"
@@ -57,7 +58,7 @@ def fetch_runtime(cache, arch):
     return archive
 
 
-def bundle(arch, cache, dest, zig, version="1.0.0"):
+def bundle(arch, cache, dest, zig, version=DEFAULT_VERSION):
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         raise ValueError("Expected a numeric major.minor.patch version")
     cache.mkdir(parents=True, exist_ok=True)
@@ -225,6 +226,35 @@ def bundle(arch, cache, dest, zig, version="1.0.0"):
         staged.unlink(missing_ok=True)
 
 
+def create_dmg(archive):
+    final = archive.with_suffix(".dmg")
+    with tempfile.TemporaryDirectory(dir=final.parent) as tmp:
+        source = Path(tmp) / "volume"
+        source.mkdir()
+        subprocess.run(["/usr/bin/ditto", "-x", "-k", archive, source], check=True)
+        (source / "Applications").symlink_to("/Applications", target_is_directory=True)
+        image = Path(tmp) / "installer.dmg"
+        subprocess.run(
+            [
+                "/usr/bin/hdiutil",
+                "create",
+                "-srcfolder",
+                source,
+                "-volname",
+                "拍立得生成器",
+                "-fs",
+                "HFS+",
+                "-format",
+                "UDZO",
+                "-o",
+                image,
+            ],
+            check=True,
+        )
+        image.replace(final)
+    return final
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("arch", choices=["arm64", "x86_64"])
@@ -233,6 +263,16 @@ if __name__ == "__main__":
     )
     p.add_argument("--output", type=Path, default=ROOT / "发行版")
     p.add_argument("--zig", default="zig")
-    p.add_argument("--version", default="1.0.0")
+    p.add_argument("--version", default=DEFAULT_VERSION)
+    p.add_argument(
+        "--dmg",
+        action="store_true",
+        help="Also create a drag-install disk image on macOS",
+    )
     args = p.parse_args()
-    print(bundle(args.arch, args.cache, args.output, args.zig, args.version))
+    if args.dmg and sys.platform != "darwin":
+        p.error("--dmg requires hdiutil on macOS")
+    archive = bundle(args.arch, args.cache, args.output, args.zig, args.version)
+    print(archive)
+    if args.dmg:
+        print(create_dmg(archive))
