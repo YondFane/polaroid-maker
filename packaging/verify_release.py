@@ -37,14 +37,14 @@ def probe(app, directory):
     try:
         ctx = moderngl.create_standalone_context(require=330)
     except Exception as exc:  # noqa: BLE001 -- the remote VM may lack a graphics driver.
-        graphics = False
+        renderer = None
         print("No OpenGL 3.3 context on this runner:", exc)
     else:
-        print("OpenGL renderer:", ctx.info["GL_RENDERER"])
+        renderer = ctx.info["GL_RENDERER"]
+        print("OpenGL renderer:", renderer)
         ctx.release()
-        graphics = True
     (directory / "probe.json").write_text(
-        json.dumps({"graphics": graphics, "ffmpeg": ffmpeg}), encoding="utf-8"
+        json.dumps({"renderer": renderer, "ffmpeg": ffmpeg}), encoding="utf-8"
     )
 
 
@@ -72,13 +72,15 @@ def verify(package):
             python = Path(sys.executable)
             executable = package
             app = Path(__file__).resolve().parents[1]
+        print("Checking the packaged launcher.", flush=True)
         subprocess.run(
             [str(executable), "--help"],
             env=env,
             check=True,
-            stdout=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
             timeout=120,
         )
+        print("Checking the model, audio and graphics driver.", flush=True)
         subprocess.run(
             [
                 str(python),
@@ -93,15 +95,26 @@ def verify(package):
             timeout=180,
         )
         result = json.loads((tmp / "probe.json").read_text(encoding="utf-8"))
-        if not result["graphics"]:
+        renderer = result["renderer"]
+        if renderer is None:
             print(
                 "::notice::Native startup, model inference and audio decoding passed. Video rendering requires an OpenGL-capable host."
             )
             return
+        # CPU rasterizers can take several seconds for each full-resolution frame.
+        # Exercise the entire animation timeline through the native executable.
+        software = any(
+            s in renderer.lower()
+            for s in ("software", "llvmpipe", "softpipe", "swiftshader", "basic render")
+        )
+        fps = 1 if software else 30
+        print(f"Verifying an eight-second 1080x1920 export at {fps} fps.", flush=True)
         subprocess.run(
             [
                 str(executable),
                 "--cli",
+                "--fps",
+                str(fps),
                 "--music",
                 "pluck",
                 "--output-dir",
@@ -127,10 +140,12 @@ def verify(package):
             "null",
             "-",
         ]
-        log = subprocess.run(cmd, capture_output=True, check=True).stderr.decode(
-            "utf-8", "replace"
+        log = subprocess.run(
+            cmd, capture_output=True, check=True, timeout=120
+        ).stderr.decode("utf-8", "replace")
+        assert all(
+            s in log for s in ("1080x1920", "00:00:08.00", f" {fps} fps", "Audio: aac")
         )
-        assert all(s in log for s in ("1080x1920", "00:00:08.00", "Audio: aac"))
         print(
             "Packaged app rendered and decoded an eight-second 1080x1920 video with AAC audio."
         )

@@ -36,6 +36,8 @@ Mac 版本面向 macOS 13.3 或更新版本。“关于本机”会列出 Apple 
 
 脚本或批处理默认逐张输出。使用 `--merge` 即可按参数顺序合成一条。`--motion gentle` 设为轻柔，默认值为 `lively`。
 
+命令行默认以 30 fps 导出。可以加 `--fps 24` 等参数设置 1–60 的整数帧率，视频仍按原时长播放。
+
 ```powershell
 & '.\PolaroidMaker-Windows-x64.exe' --cli --merge --output-dir 'D:\短片' 'D:\照片\小猫.jpg' 'D:\照片\海边.png' | Out-Null
 $LASTEXITCODE

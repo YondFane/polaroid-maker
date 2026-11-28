@@ -100,17 +100,20 @@ def render_sequence(
     cancelled=lambda: False,
     motion="lively",
     music=DEFAULT_MUSIC,
+    fps=FPS,
 ):
     sources = tuple(Path(source).resolve() for source in sources)
     if not sources:
         raise ValueError("请先选择图片")
     if motion not in {"gentle", "lively"}:
         raise ValueError("未知的动效强度")
+    if not isinstance(fps, int) or not 1 <= fps <= 60:
+        raise ValueError("帧率必须是 1–60 之间的整数")
     count = len(sources)
     directory = Path(output_dir) if output_dir else sources[0].parent
     directory.mkdir(exist_ok=True, parents=True)
-    total = FPS * SECONDS + (count - 1) * round(FPS * PRINT_INTERVAL)
-    duration = total / FPS
+    total = round(fps * (SECONDS + (count - 1) * PRINT_INTERVAL))
+    duration = total / fps
     progress(1, "正在准备相纸")
 
     def load_photo(index):
@@ -155,7 +158,7 @@ def render_sequence(
                 "-s",
                 f"{WIDTH}x{HEIGHT}",
                 "-r",
-                str(FPS),
+                str(fps),
                 "-i",
                 "pipe:0",
                 "-i",
@@ -198,7 +201,7 @@ def render_sequence(
                     for frame_index in range(total):
                         if cancelled():
                             raise InterruptedError("已取消")
-                        encoder.stdin.write(frame(frame_index / FPS))
+                        encoder.stdin.write(frame(frame_index / fps))
                         if frame_index % 8 == 0:
                             progress(5 + 89 * frame_index / total, "正在生成视频")
                     encoder.stdin.close()

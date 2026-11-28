@@ -394,10 +394,18 @@ class Maker:
 
 
 def main():
+    if sys.platform == "win32":
+        # Windowed executables can inherit a legacy code page when piped.
+        for stream in (sys.stdout, sys.stderr):
+            if stream is not None and not stream.isatty():
+                stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     parser = argparse.ArgumentParser(description="从图片生成拍立得 MP4")
     parser.add_argument("images", nargs="*", type=Path)
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--cli", action="store_true", help="批量生成后自动退出")
+    parser.add_argument(
+        "--fps", type=int, metavar="1–60", help="命令行导出帧率，默认 30"
+    )
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument(
         "--merge", dest="merge", action="store_true", help="按参数顺序合成一条短片"
@@ -413,6 +421,8 @@ def main():
     parser.add_argument("--music-end", type=float, help="音乐终点（秒）")
     parser.add_argument("--no-foley", action="store_true", help="关闭相机音效")
     args = parser.parse_args()
+    if args.fps is not None and (not args.cli or not 1 <= args.fps <= 60):
+        parser.error("--fps 适用于 --cli，取值为 1–60 的整数")
     music = Music() if args.cli else load_music()
     if args.music is not None:
         music = replace(music, source=args.music, start=0, end=None)
@@ -432,14 +442,18 @@ def main():
     if args.cli:
         if not args.images:
             parser.error("--cli 需要至少一张图片")
-        from exporter import render_sequence
+        from exporter import FPS, render_sequence
 
         failed = False
         jobs = [args.images] if args.merge else [[path] for path in args.images]
         for group in jobs:
             try:
                 result = render_sequence(
-                    group, args.output_dir, motion=args.motion, music=music
+                    group,
+                    args.output_dir,
+                    motion=args.motion,
+                    music=music,
+                    fps=args.fps or FPS,
                 )
                 if sys.stdout:
                     print(result)
