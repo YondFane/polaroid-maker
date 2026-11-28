@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.venv/
+build/
+dist/
+发行版/
+*.exe
+*.zip
+*.mp4
+.DS_Store
