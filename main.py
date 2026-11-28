@@ -395,9 +395,9 @@ class Maker:
 
 def main():
     if sys.platform == "win32":
-        # Windowed executables can inherit a legacy code page when piped.
+        # Windows also reports NUL and some legacy code-page devices as TTYs.
         for stream in (sys.stdout, sys.stderr):
-            if stream is not None and not stream.isatty():
+            if stream is not None:
                 stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     parser = argparse.ArgumentParser(description="从图片生成拍立得 MP4")
     parser.add_argument("images", nargs="*", type=Path)
